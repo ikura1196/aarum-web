@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-s57jeCrF+31lj2iyFxZF1YLCYy6MbLGhwe/W7HRG3kM='; style-src 'sha256-a0TA5J3TUpb4eGWP0vmfjO/gUoJZ9M8DSTzvnfaQ0l4='; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" type="image/png" href="../favicon.png">
+<title>AARUM v0.1.25 downloads</title>
+<style>
+:root{color-scheme:light;--bg:#fbf8f1;--surface:#fff;--border:#ddd3bd;--text:#1f1d18;--muted:#5f584a;--accent:#0f766e;--contrast:#fff}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#12110e;--surface:#1c1a16;--border:#3d382d;--text:#f1ece0;--muted:#b3aa96;--accent:#2dd4bf;--contrast:#062b27}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#12110e;--surface:#1c1a16;--border:#3d382d;--text:#f1ece0;--muted:#b3aa96;--accent:#2dd4bf;--contrast:#062b27}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI","Hiragino Sans","Noto Sans JP",sans-serif;line-height:1.6}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem .9rem;padding:.6rem 1rem;background:var(--surface);border-bottom:1px solid var(--border)}
+h1{margin:0;font-size:1.4rem;line-height:1.3}h2{margin:0 0 .6rem;font-size:1.1rem}
+nav{margin-left:auto;display:flex;align-items:center;gap:1rem}
+select{font:inherit;padding:.25rem .4rem;color:inherit;background:var(--surface);border:1px solid var(--border);border-radius:6px}
+main{max-width:52rem;margin:0 auto;padding:1rem}section{margin:1.75rem 0}
+a{color:var(--accent)}.muted{color:var(--muted);font-size:.9rem}
+.packages{display:flex;flex-wrap:wrap;gap:.75rem}
+.get{display:flex;flex-direction:column;padding:.6rem 1rem;border:1px solid var(--border);border-radius:10px;background:var(--surface);color:var(--text);text-decoration:none}
+.get span{font-size:.85rem;opacity:.85}.get:hover{border-color:var(--accent)}
+.get.primary{padding:.9rem 1.6rem;background:var(--accent);border-color:var(--accent);color:var(--contrast);font-size:1.15rem}
+.notice{padding:.75rem 1rem;border:1px solid var(--border);border-radius:10px;background:var(--surface)}
+footer{margin-top:2.5rem;padding-top:1rem;border-top:1px solid var(--border);font-size:.85rem;color:var(--muted)}
+details{overflow-x:auto}td{padding:.2rem .75rem .2rem 0}code{font-size:.75rem}
+</style>
+</head>
+<body>
+<noscript><h1>AARUM v0.1.25</h1><ul><li><a href="aarum-v0.1.25-windows-amd64.zip">aarum-v0.1.25-windows-amd64.zip</a></li><li><a href="aarum-v0.1.25-darwin-arm64.tar.gz">aarum-v0.1.25-darwin-arm64.tar.gz</a></li><li><a href="aarum-v0.1.25-darwin-amd64.tar.gz">aarum-v0.1.25-darwin-amd64.tar.gz</a></li><li><a href="aarum-v0.1.25-linux-amd64.tar.gz">aarum-v0.1.25-linux-amd64.tar.gz</a></li><li><a href="aarum-v0.1.25-linux-arm64.tar.gz">aarum-v0.1.25-linux-arm64.tar.gz</a></li><li><a href="aarum-v0.1.25-src.tar.gz">aarum-v0.1.25-src.tar.gz</a></li></ul></noscript>
+<script>
+// The script of the download page, which downloads-index.mjs puts into it with
+// the data: { version, packages: [{ file, target, mb }], source, sums, texts }.
+"use strict";
+
+/** suited returns the targets that suit this computer, the likeliest first,
+ * "phone", or nothing if it is unknown. */
+async function suited(nav) {
+  const ua = nav.userAgent;
+  // An iPad calls itself a Mac, but has a touch screen.
+  if (/Android|iPhone|iPad|Mobile/i.test(ua) || (/Macintosh/.test(ua) && nav.maxTouchPoints > 1)) return "phone";
+  let cpu;
+  try {
+    // Only Chromium tells; the others call every Mac an Intel one.
+    cpu = (await nav.userAgentData?.getHighEntropyValues(["architecture"]))?.architecture;
+  } catch {
+    cpu = undefined;
+  }
+  if (/Windows/.test(ua)) return ["windows-amd64"];
+  if (/Macintosh/.test(ua)) return cpu === "arm" ? ["darwin-arm64"] : cpu === "x86" ? ["darwin-amd64"] : ["darwin-arm64", "darwin-amd64"];
+  if (/CrOS/.test(ua)) return [];
+  if (/Linux/.test(ua)) return [cpu === "arm" || /aarch64|arm64/i.test(ua) ? "linux-arm64" : "linux-amd64"];
+  return [];
+}
+
+function read(key) {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function el(tag, attributes, ...children) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attributes ?? {})) e.setAttribute(k, v);
+  e.append(...children);
+  return e;
+}
+
+function render(data, lang, found) {
+  const t = data.texts[lang];
+  document.documentElement.lang = lang;
+  document.title = `${t.title} ${data.version}`;
+  const link = (p, primary) =>
+    el("a", { class: primary ? "get primary" : "get", href: p.file, download: "" }, el("strong", {}, t.target[p.target]), el("span", {}, `${t.download} · ${t.size.replace("{{size}}", p.mb)}`));
+  const list = (packages, primary) => el("div", { class: "packages" }, ...packages.map((p) => link(p, primary)));
+  const heading = (text) => el("h2", {}, text);
+
+  const language = el("select", { "aria-label": t.language }, ...Object.keys(data.texts).map((l) => el("option", { value: l }, data.names[l])));
+  language.value = lang;
+  language.addEventListener("change", () => {
+    try {
+      localStorage.setItem("aarum.language", language.value);
+    } catch {
+      // The choice then lasts as long as the page.
+    }
+    render(data, language.value, found);
+  });
+
+  const main = [];
+  const targets = Array.isArray(found) ? found : [];
+  const mine = targets.map((x) => data.packages.find((p) => p.target === x)).filter(Boolean);
+  const others = data.packages.filter((p) => !mine.includes(p));
+  const steps = (os) => el("ol", {}, ...t.steps[os].map((s) => el("li", {}, s)));
+  if (mine.length > 0) {
+    main.push(el("section", { class: "for-you" }, heading(t.forYou), list(mine, true), ...(mine.length > 1 ? [el("p", { class: "muted" }, t.macHelp)] : [])));
+    main.push(el("section", {}, heading(t.howTo), steps(mine[0].target.split("-")[0]), el("p", {}, t.quit)));
+    main.push(el("section", {}, heading(t.others), list(others)));
+  } else {
+    main.push(el("p", { class: "notice" }, found === "phone" ? t.phone : t.unknown), list(others));
+  }
+  main.push(
+    el(
+      "footer",
+      {},
+      el("p", {}, `${t.license} `, el("a", { href: data.source }, t.source)),
+      el("details", {}, el("summary", {}, t.files), el("table", {}, ...data.sums.map(([file, sum]) => el("tr", {}, el("td", {}, el("a", { href: file }, file)), el("td", {}, el("code", {}, sum)))))),
+    ),
+  );
+  document.body.replaceChildren(
+    el(
+      "header",
+      {},
+      el("img", { src: "../aarum-logo.png", alt: "", width: "56", height: "56" }),
+      el("div", {}, el("h1", {}, t.title), el("span", { class: "muted" }, t.version.replace("{{version}}", data.version))),
+      el("nav", {}, el("a", { href: "../" }, t.back), language),
+    ),
+    el("main", {}, el("p", {}, t.lead), ...main),
+  );
+}
+
+async function start(data) {
+  const theme = read("aarum.theme");
+  if (theme === "light" || theme === "dark") document.documentElement.dataset.theme = theme;
+  const stored = read("aarum.language");
+  const lang = stored in data.texts ? stored : navigator.language.toLowerCase().startsWith("ja") ? "ja" : "en";
+  render(data, lang, await suited(navigator));
+}
+
+void start({"version":"v0.1.25","packages":[{"file":"aarum-v0.1.25-windows-amd64.zip","target":"windows-amd64","mb":44},{"file":"aarum-v0.1.25-darwin-arm64.tar.gz","target":"darwin-arm64","mb":43},{"file":"aarum-v0.1.25-darwin-amd64.tar.gz","target":"darwin-amd64","mb":44},{"file":"aarum-v0.1.25-linux-amd64.tar.gz","target":"linux-amd64","mb":44},{"file":"aarum-v0.1.25-linux-arm64.tar.gz","target":"linux-arm64","mb":43}],"source":"aarum-v0.1.25-src.tar.gz","sums":[["aarum-v0.1.25-darwin-amd64.tar.gz","3cc1c8aa574d8c81afe4840d991b988f48fe7dabec214ff90da9bbbbbe7bba7e"],["aarum-v0.1.25-darwin-arm64.tar.gz","e47be3c6d0d55899fc6cdf1b7071cbfd877b8efc5affba9adf0c7cc34626cc33"],["aarum-v0.1.25-linux-amd64.tar.gz","e26b31a88c6ec1fa9d9471a36136b72531e248070b667f636880772f4fa91cb9"],["aarum-v0.1.25-linux-arm64.tar.gz","e9eed3c9e0d40ef8c85286ce638c1ba33c873d0d8fcdffa4b595021c280856bb"],["aarum-v0.1.25-src.tar.gz","ae78e10d3db23dd6c6daa7bb5221163b12336576f5e22e5beb022ae57a4c559d"],["aarum-v0.1.25-windows-amd64.zip","04908f267aa30f59d12eddd5209413baca66f7aa725b8d7ec8fdf136f37ff4ef"]],"texts":{"en":{"title":"AARUM desktop version","lead":"AARUM on your own computer. It opens the same pages in your browser as the web version and computes faster. Your data stays on the computer, and Google Drive can share it with the web version.","language":"Language","version":"Version {{version}}","forYou":"For your computer","others":"Other systems","download":"Download","size":"{{size}} MB","phone":"The desktop version is for Windows, macOS and Linux. On a phone or tablet, use the web version.","unknown":"Choose the one for your computer.","target":{"windows-amd64":"Windows (64-bit)","darwin-arm64":"macOS (Apple silicon)","darwin-amd64":"macOS (Intel)","linux-amd64":"Linux (x86-64)","linux-arm64":"Linux (ARM64)"},"macHelp":"Not sure which? Open \"About This Mac\" in the Apple menu. \"Chip\" with Apple M1 or the like means Apple silicon, and \"Processor\" with Intel means Intel.","howTo":"How to start","steps":{"windows":["Right-click the ZIP file and choose \"Extract All\".","Open aarum.exe in the folder. AARUM appears in your browser.","If \"Windows protected your PC\" appears, choose \"More info\" and \"Run anyway\"."],"darwin":["Double-click the downloaded file to unpack it.","Open aarum in the folder. AARUM appears in your browser.","If macOS refuses to open it, choose \"Open Anyway\" under \"Privacy & Security\" in System Settings."],"linux":["Unpack the downloaded file (tar -xzf).","Run aarum in the folder. AARUM appears in your browser."]},"quit":"To stop it, press \"Quit\" at the top right or close every tab of AARUM.","files":"All files and checksums","license":"AARUM is free software under the GNU AGPL-3.0. Every package also holds the license and the complete source code.","source":"Source code","back":"Open the web version"},"ja":{"title":"AARUM デスクトップ版","lead":"お使いのコンピューターで動く AARUM です。Web版と同じ画面をブラウザで開き、計算は速くなります。データはコンピューターに保存され、Google Drive に接続すれば Web版とも共有できます。","language":"言語","version":"バージョン {{version}}","forYou":"お使いの環境向け","others":"ほかの環境","download":"ダウンロード","size":"{{size}} MB","phone":"デスクトップ版は Windows・macOS・Linux 用です。スマートフォンやタブレットでは Web版をお使いください。","unknown":"お使いの環境に合うものを選んでください。","target":{"windows-amd64":"Windows（64ビット）","darwin-arm64":"macOS（Apple シリコン）","darwin-amd64":"macOS（Intel）","linux-amd64":"Linux（x86-64）","linux-arm64":"Linux（ARM64）"},"macHelp":"どちらか分からないときは、アップルメニューの「この Mac について」で確認できます。「チップ」に Apple M1 などとあれば Apple シリコン、「プロセッサ」に Intel とあれば Intel です。","howTo":"使い方","steps":{"windows":["ZIP ファイルを右クリックし、「すべて展開」で展開します。","フォルダーの中の aarum.exe を開くと、ブラウザに AARUM が表示されます。","「Windows によって PC が保護されました」と出たら、「詳細情報」から「実行」を選びます。"],"darwin":["ダウンロードしたファイルをダブルクリックして展開します。","フォルダの中の aarum を開くと、ブラウザに AARUM が表示されます。","開けないと表示されたら、「システム設定」の「プライバシーとセキュリティ」で「このまま開く」を選びます。"],"linux":["ダウンロードしたファイルを展開します（tar -xzf）。","フォルダーの中の aarum を実行すると、ブラウザに AARUM が表示されます。"]},"quit":"終わるときは、画面右上の「終了」を押すか、AARUM のタブをすべて閉じます。","files":"ファイル一覧とチェックサム","license":"AARUM は GNU AGPL-3.0 のもとで配布されるフリーソフトウェアです。各パッケージには、ライセンスと完全なソースコードも入っています。","source":"ソースコード","back":"Web版を開く"}},"names":{"en":"English","ja":"日本語"}});
+</script>
+</body>
+</html>

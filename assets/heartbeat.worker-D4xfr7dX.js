@@ -1,0 +1,1 @@
+(function(){let e=``,t,n=!1;async function r(){if(!e)return;let t=!1;try{t=(await fetch(e,{method:`POST`})).ok}catch{t=!1}t===n&&(n=!t,postMessage(t?`ok`:`lost`))}onmessage=n=>{n.data===`beat`||(e=n.data.url,t&&clearInterval(t),t=setInterval(()=>void r(),15e3)),r()}})();
